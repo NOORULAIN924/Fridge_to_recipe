@@ -1,0 +1,11 @@
+E:\FSWD\FridgeRecipe.Domain\bin\Debug\net10.0\FridgeRecipe.Domain.deps.json
+E:\FSWD\FridgeRecipe.Domain\bin\Debug\net10.0\FridgeRecipe.Domain.dll
+E:\FSWD\FridgeRecipe.Domain\bin\Debug\net10.0\FridgeRecipe.Domain.pdb
+E:\FSWD\FridgeRecipe.Domain\obj\Debug\net10.0\FridgeRecipe.Domain.GeneratedMSBuildEditorConfig.editorconfig
+E:\FSWD\FridgeRecipe.Domain\obj\Debug\net10.0\FridgeRecipe.Domain.AssemblyInfoInputs.cache
+E:\FSWD\FridgeRecipe.Domain\obj\Debug\net10.0\FridgeRecipe.Domain.AssemblyInfo.cs
+E:\FSWD\FridgeRecipe.Domain\obj\Debug\net10.0\FridgeRecipe.Domain.csproj.CoreCompileInputs.cache
+E:\FSWD\FridgeRecipe.Domain\obj\Debug\net10.0\FridgeRecipe.Domain.dll
+E:\FSWD\FridgeRecipe.Domain\obj\Debug\net10.0\refint\FridgeRecipe.Domain.dll
+E:\FSWD\FridgeRecipe.Domain\obj\Debug\net10.0\FridgeRecipe.Domain.pdb
+E:\FSWD\FridgeRecipe.Domain\obj\Debug\net10.0\ref\FridgeRecipe.Domain.dll

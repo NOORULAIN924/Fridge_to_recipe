@@ -1,0 +1,15 @@
+E:\FSWD\FridgeRecipe.Application\bin\Debug\net10.0\FridgeRecipe.Application.deps.json
+E:\FSWD\FridgeRecipe.Application\bin\Debug\net10.0\FridgeRecipe.Application.dll
+E:\FSWD\FridgeRecipe.Application\bin\Debug\net10.0\FridgeRecipe.Application.pdb
+E:\FSWD\FridgeRecipe.Application\bin\Debug\net10.0\FridgeRecipe.Domain.dll
+E:\FSWD\FridgeRecipe.Application\bin\Debug\net10.0\FridgeRecipe.Domain.pdb
+E:\FSWD\FridgeRecipe.Application\obj\Debug\net10.0\FridgeRecipe.Application.csproj.AssemblyReference.cache
+E:\FSWD\FridgeRecipe.Application\obj\Debug\net10.0\FridgeRecipe.Application.GeneratedMSBuildEditorConfig.editorconfig
+E:\FSWD\FridgeRecipe.Application\obj\Debug\net10.0\FridgeRecipe.Application.AssemblyInfoInputs.cache
+E:\FSWD\FridgeRecipe.Application\obj\Debug\net10.0\FridgeRecipe.Application.AssemblyInfo.cs
+E:\FSWD\FridgeRecipe.Application\obj\Debug\net10.0\FridgeRecipe.Application.csproj.CoreCompileInputs.cache
+E:\FSWD\FridgeRecipe.Application\obj\Debug\net10.0\FridgeRe.7F36434A.Up2Date
+E:\FSWD\FridgeRecipe.Application\obj\Debug\net10.0\FridgeRecipe.Application.dll
+E:\FSWD\FridgeRecipe.Application\obj\Debug\net10.0\refint\FridgeRecipe.Application.dll
+E:\FSWD\FridgeRecipe.Application\obj\Debug\net10.0\FridgeRecipe.Application.pdb
+E:\FSWD\FridgeRecipe.Application\obj\Debug\net10.0\ref\FridgeRecipe.Application.dll

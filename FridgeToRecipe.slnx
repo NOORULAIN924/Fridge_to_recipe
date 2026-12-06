@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="FridgeRecipe.Application/FridgeRecipe.Application.csproj" />
+  <Project Path="FridgeRecipe.Domain/FridgeRecipe.Domain.csproj" />
+  <Project Path="FridgeRecipe.Infrastructure/FridgeRecipe.Infrastructure.csproj" />
+</Solution>
