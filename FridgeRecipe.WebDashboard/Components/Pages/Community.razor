@@ -1,0 +1,162 @@
+@page "/community"
+@implements IDisposable
+@inject FridgeInventoryService Fridge
+
+<PageTitle>Community · Fridge to Recipe</PageTitle>
+
+<div class="page-heading">
+    <div>
+        <span class="heading-eyebrow">GOOD IDEAS ARE MEANT TO BE SHARED</span>
+        <h1>The scrap-saver table.</h1>
+        <p>Borrow a clever idea, share a kitchen win, and make leftovers feel like a plan.</p>
+    </div>
+    <button class="btn btn-emerald" @onclick="() => ShowShareForm = true"><i class="bi bi-plus-lg me-2"></i>Share a recipe</button>
+</div>
+
+<div class="inventory-toolbar">
+    <div class="search-box"><i class="bi bi-search"></i><input placeholder="Search community recipes…" @bind="SearchTerm" @bind:event="oninput" /></div>
+    <div class="d-flex gap-2 align-items-center">
+        <span class="small text-muted">Ingredient</span>
+        <input class="form-control" style="max-width:210px" placeholder="e.g. spinach" @bind="IngredientFilter" @bind:event="oninput" />
+    </div>
+</div>
+
+<div class="row g-3">
+    @foreach (var recipe in FilteredRecipes)
+    {
+        <div class="col-md-6 col-xl-4">
+            <article class="community-card">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <span class="ingredient-category"><i class="bi bi-recycle me-1"></i>Scrap saver</span>
+                    <span class="community-rating" aria-label="@recipe.Rating out of 5 stars">@Stars(recipe.Rating)</span>
+                </div>
+                <h3>@recipe.Title</h3>
+                <p class="text-muted small">@recipe.Description</p>
+                <div class="mb-3">
+                    @foreach (var ingredient in recipe.Ingredients)
+                    {
+                        <span class="community-ingredient">@ingredient</span>
+                    }
+                </div>
+                <details>
+                    <summary class="small fw-semibold text-success" style="cursor:pointer">See the quick method</summary>
+                    <p class="small text-muted mt-2 mb-0">@recipe.Instructions</p>
+                </details>
+                <div class="border-top mt-3 pt-3 d-flex justify-content-between text-muted small">
+                    <span><i class="bi bi-person me-1"></i>@recipe.Author</span>
+                    <span>@recipe.SharedAt.ToLocalTime().ToString("MMM d")</span>
+                </div>
+            </article>
+        </div>
+    }
+    @if (FilteredRecipes.Count == 0)
+    {
+        <div class="col-12"><div class="panel-card empty-state"><i class="bi bi-chat-heart"></i>No shared recipes match those ingredients yet. Start the conversation.</div></div>
+    }
+</div>
+
+@if (ShowShareForm)
+{
+    <div class="modal-backdrop-custom" @onclick="CloseShareForm">
+        <section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="share-title" @onclick:stopPropagation="true">
+            <div class="modal-header-custom"><h2 id="share-title">Share a scrap-saving recipe</h2><button class="icon-button" @onclick="CloseShareForm" aria-label="Close"><i class="bi bi-x-lg"></i></button></div>
+            <EditForm Model="Form" OnValidSubmit="ShareAsync">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="mb-3"><label class="form-label">Recipe name</label><InputText class="form-control" @bind-Value="Form.Title" placeholder="A clever name for your creation" /></div>
+                <div class="mb-3"><label class="form-label">Short description</label><InputTextArea class="form-control" @bind-Value="Form.Description" rows="2" /></div>
+                <div class="mb-3"><label class="form-label">Ingredients, separated by commas</label><InputText class="form-control" @bind-Value="Form.Ingredients" placeholder="spinach, yogurt, chickpeas" /></div>
+                <div class="mb-3"><label class="form-label">Quick method</label><InputTextArea class="form-control" @bind-Value="Form.Instructions" rows="4" /></div>
+                <div class="row g-3">
+                    <div class="col-8"><label class="form-label">Your name</label><InputText class="form-control" @bind-Value="Form.Author" /></div>
+                    <div class="col-4"><label class="form-label">Rating</label><InputSelect class="form-select" @bind-Value="Form.Rating">@for (var rating = 5; rating >= 1; rating--) { <option value="@rating">@rating stars</option> }</InputSelect></div>
+                </div>
+                <div class="d-flex justify-content-end gap-2 mt-4"><button type="button" class="btn btn-outline-secondary" @onclick="CloseShareForm">Cancel</button><button type="submit" class="btn btn-emerald">Share with the community</button></div>
+            </EditForm>
+        </section>
+    </div>
+}
+
+@code {
+    private readonly ShareRecipeForm Form = new();
+    private string SearchTerm = string.Empty;
+    private string IngredientFilter = string.Empty;
+    private bool ShowShareForm;
+
+    private List<CommunityRecipe> FilteredRecipes => Fridge.CommunityRecipes
+        .Where(recipe => string.IsNullOrWhiteSpace(SearchTerm)
+            || recipe.Title.Contains(SearchTerm, StringComparison.OrdinalIgnoreCase)
+            || recipe.Description.Contains(SearchTerm, StringComparison.OrdinalIgnoreCase))
+        .Where(recipe => string.IsNullOrWhiteSpace(IngredientFilter)
+            || recipe.Ingredients.Any(ingredient => ingredient.Contains(IngredientFilter, StringComparison.OrdinalIgnoreCase)))
+        .OrderByDescending(recipe => recipe.SharedAt)
+        .ToList();
+
+    protected override void OnInitialized() => Fridge.Changed += OnFridgeChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Fridge.InitializeAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task ShareAsync()
+    {
+        var ingredients = Form.Ingredients
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (ingredients.Length == 0)
+        {
+            return;
+        }
+
+        var userName = string.IsNullOrWhiteSpace(Form.Author) ? "Community cook" : Form.Author.Trim();
+        await Fridge.ShareRecipeAsync(new CommunityRecipe(
+            Guid.NewGuid(),
+            Form.Title.Trim(),
+            Form.Description.Trim(),
+            ingredients,
+            Form.Instructions.Trim(),
+            userName,
+            Form.Rating,
+            DateTimeOffset.UtcNow));
+        Form.Title = string.Empty;
+        Form.Description = string.Empty;
+        Form.Ingredients = string.Empty;
+        Form.Instructions = string.Empty;
+        ShowShareForm = false;
+    }
+
+    private static string Stars(int count) => new string('★', Math.Clamp(count, 0, 5)) + new string('☆', 5 - Math.Clamp(count, 0, 5));
+    private void CloseShareForm() => ShowShareForm = false;
+    private void OnFridgeChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Fridge.Changed -= OnFridgeChanged;
+
+    private sealed class ShareRecipeForm
+    {
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(100, MinimumLength = 3)]
+        public string Title { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(300, MinimumLength = 8)]
+        public string Description { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required]
+        public string Ingredients { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(1000, MinimumLength = 10)]
+        public string Instructions { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.StringLength(60)]
+        public string Author { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Range(1, 5)]
+        public int Rating { get; set; } = 5;
+    }
+}

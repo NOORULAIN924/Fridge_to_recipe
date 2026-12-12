@@ -1,0 +1,184 @@
+@page "/"
+@implements IDisposable
+@inject FridgeInventoryService Fridge
+@inject ApiClientService ApiClient
+@inject DashboardSignalRClient LiveClient
+@inject NavigationManager Navigation
+
+<PageTitle>Dashboard · Fridge to Recipe</PageTitle>
+
+<div class="page-heading">
+    <div>
+        <span class="heading-eyebrow">YOUR KITCHEN AT A GLANCE</span>
+        <h1>Good food, used well.</h1>
+        <p>A little check-in on what’s fresh and what you’ve saved.</p>
+    </div>
+    <a class="btn btn-emerald" href="/recipes"><i class="bi bi-stars me-2"></i>Find a recipe</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(ActivityToast))
+{
+    <div class="toast-banner"><i class="bi bi-broadcast-pin me-2"></i>@ActivityToast</div>
+}
+@if (!string.IsNullOrWhiteSpace(ApiNotice))
+{
+    <div class="notice-banner"><i class="bi bi-cloud-slash me-2"></i>@ApiNotice</div>
+}
+
+<div class="metric-grid">
+    <MetricCard Label="Active fridge items" Value="@Summary.ActiveItems.ToString()" Icon="bi-box-seam" Hint="Ingredients ready for their next act" />
+    <MetricCard Label="Expiring soon" Value="@Summary.ExpiringSoon.ToString()" Icon="bi-alarm" Tone="amber" Hint="Coming up in the next 48 hours" />
+    <MetricCard Label="Estimated money saved" Value="@($"${Summary.MoneySaved:0.00}")" Icon="bi-piggy-bank" Tone="blue" Hint="Value of ingredients you used" />
+    <MetricCard Label="Waste prevented" Value="@($"{Summary.WastePreventedKg:0.###} kg")" Icon="bi-recycle" Tone="coral" Hint="Food enjoyed instead of discarded" />
+</div>
+
+@if (SoonItems.Count > 0)
+{
+    <section class="expiry-strip">
+        <div class="expiry-strip-header">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <div class="flex-grow-1">
+                <h2 class="section-title">A little nudge: use these soon</h2>
+                <p class="section-subtitle">A quick meal now can save these ingredients from going to waste.</p>
+            </div>
+        </div>
+        <div class="expiry-items">
+            @foreach (var item in SoonItems.Take(5))
+            {
+                <div class="expiry-item">
+                    <div><div class="expiry-item-name">@item.Name</div><div class="expiry-item-time">@item.ExpiresAt.ToLocalTime().ToString("ddd, MMM d")</div></div>
+                    <ExpiryBadge ExpiresAt="item.ExpiresAt" />
+                </div>
+            }
+            <button class="btn btn-sm btn-emerald ms-auto" @onclick='() => Navigation.NavigateTo("/recipes")'>
+                Cook now <i class="bi bi-arrow-up-right ms-1"></i>
+            </button>
+        </div>
+    </section>
+}
+
+<div class="dashboard-grid">
+    <section class="panel-card">
+        <div class="panel-header">
+            <div><h2 class="section-title">Kitchen activity</h2><p class="section-subtitle">Little wins, as they happen.</p></div>
+            <span class="live-badge live-@LiveClient.ConnectionState.ToLowerInvariant()"><span class="live-dot"></span>@LiveClient.ConnectionState</span>
+        </div>
+        <ActivityFeed Activities="Fridge.Activities" />
+    </section>
+
+    <section class="panel-card">
+        <div class="panel-header">
+            <div><h2 class="section-title">Your fridge mix</h2><p class="section-subtitle">Items by category</p></div>
+            <a href="/fridge" class="small fw-semibold">Manage <i class="bi bi-arrow-right"></i></a>
+        </div>
+        @if (CategoryCounts.Count == 0)
+        {
+            <div class="empty-state"><i class="bi bi-basket2"></i>Your fridge is ready for a fresh start.</div>
+        }
+        else
+        {
+            @foreach (var item in CategoryCounts)
+            {
+                var width = Math.Max(5, item.Count * 100 / Math.Max(1, Summary.ActiveItems));
+                <div class="breakdown-row">
+                    <div class="breakdown-meta"><span>@item.Category</span><strong>@item.Count</strong></div>
+                    <div class="progress"><div class="progress-bar" style="width: @($"{width}%")"></div></div>
+                </div>
+            }
+        }
+        <div class="savings-summary">
+            <span><i class="bi bi-stars me-1"></i>Community impact so far</span>
+            <strong>@Summary.WastePreventedKg.ToString("0.###") kg <small class="fs-6 fw-normal">kept in the kitchen</small></strong>
+        </div>
+        @if (RemoteStats is not null)
+        {
+            <div class="small text-muted mt-3">
+                <i class="bi bi-cloud-check me-1"></i>Recipe searches across your dashboard: @RemoteStats.TotalSearches
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    private FridgeSummary Summary => FridgeMetrics.Summarize(Fridge.Ingredients, Fridge.Activities, DateTimeOffset.Now);
+    private List<FridgeIngredient> SoonItems => Fridge.Ingredients
+        .Where(item => item.ExpiresAt <= DateTimeOffset.Now.AddHours(48))
+        .OrderBy(item => item.ExpiresAt)
+        .ToList();
+    private List<(string Category, int Count)> CategoryCounts => Fridge.Ingredients
+        .GroupBy(item => item.Category)
+        .Select(group => (group.Key, group.Count()))
+        .OrderByDescending(item => item.Item2)
+        .ToList();
+    private DashboardStatsDto? RemoteStats;
+    private string? ApiNotice;
+    private string? ActivityToast;
+
+    protected override void OnInitialized()
+    {
+        Fridge.Changed += OnFridgeChanged;
+        LiveClient.DashboardUpdated += OnDashboardUpdated;
+        LiveClient.ExpiryAlert += OnExpiryAlert;
+        LiveClient.ActivityUpdated += OnActivityUpdated;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await Fridge.InitializeAsync();
+        await RefreshRemoteStatsAsync();
+        StateHasChanged();
+    }
+
+    private async Task RefreshRemoteStatsAsync()
+    {
+        try
+        {
+            RemoteStats = await ApiClient.GetDashboardStatsAsync();
+            if (RemoteStats is null)
+            {
+                ApiNotice = "The recipe API is available, but dashboard statistics were not returned.";
+            }
+        }
+        catch (Exception exception) when (exception is HttpRequestException or ApiClientException or System.Text.Json.JsonException)
+        {
+            ApiNotice = $"Showing your local fridge dashboard. API stats are unavailable: {exception.Message}";
+        }
+    }
+
+    private void OnFridgeChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnDashboardUpdated(DashboardStatsDto stats) =>
+        _ = InvokeAsync(() =>
+        {
+            RemoteStats = stats;
+            ActivityToast = "Live recipe activity just updated your dashboard.";
+            StateHasChanged();
+        });
+
+    private void OnExpiryAlert(string message) =>
+        _ = InvokeAsync(() =>
+        {
+            ActivityToast = message;
+            StateHasChanged();
+        });
+
+    private void OnActivityUpdated(string message) =>
+        _ = InvokeAsync(() =>
+        {
+            ActivityToast = message;
+            StateHasChanged();
+        });
+
+    public void Dispose()
+    {
+        Fridge.Changed -= OnFridgeChanged;
+        LiveClient.DashboardUpdated -= OnDashboardUpdated;
+        LiveClient.ExpiryAlert -= OnExpiryAlert;
+        LiveClient.ActivityUpdated -= OnActivityUpdated;
+    }
+}

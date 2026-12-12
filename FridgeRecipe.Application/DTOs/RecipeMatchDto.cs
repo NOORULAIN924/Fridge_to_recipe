@@ -1,5 +1,6 @@
 namespace FridgeRecipe.Application.DTOs;
 
+/// <summary>A recipe result ranked against the ingredients supplied in a search.</summary>
 public sealed record RecipeMatchDto(
     int RecipeId,
     string Title,

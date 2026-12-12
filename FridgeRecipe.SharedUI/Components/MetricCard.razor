@@ -1,0 +1,21 @@
+<div class="metric-card @ToneClass">
+    <div class="metric-icon"><i class="bi @Icon" aria-hidden="true"></i></div>
+    <div>
+        <div class="metric-label">@Label</div>
+        <div class="metric-value">@Value</div>
+        @if (!string.IsNullOrWhiteSpace(Hint))
+        {
+            <div class="metric-hint">@Hint</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+    [Parameter] public string Icon { get; set; } = "bi-snow";
+    [Parameter] public string Tone { get; set; } = "emerald";
+    [Parameter] public string? Hint { get; set; }
+
+    private string ToneClass => $"tone-{Tone}";
+}

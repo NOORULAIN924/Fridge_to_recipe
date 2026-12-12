@@ -1,0 +1,217 @@
+@page "/recipes"
+@implements IDisposable
+@inject FridgeInventoryService FridgeStore
+@inject ApiClientService ApiClient
+@inject DashboardSignalRClient LiveClient
+@inject IngredientNormalizer Normalizer
+
+<PageTitle>Smart recipes · Fridge to Recipe</PageTitle>
+
+<div class="page-heading">
+    <div>
+        <span class="heading-eyebrow">MADE FOR WHAT YOU HAVE</span>
+        <h1>Turn today’s odds and ends into dinner.</h1>
+        <p>We’ll put the most time-sensitive ingredients first and find a tasty way to use them.</p>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Notice))
+{
+    <div class="@(IsFallback ? "notice-banner" : "toast-banner")">@Notice</div>
+}
+
+<section class="panel-card mb-4">
+    <div class="panel-header">
+        <div><h2 class="section-title">Choose your ingredients</h2><p class="section-subtitle">Expiring ingredients are pre-selected. Add or remove anything you like.</p></div>
+        <span class="ingredient-category">@SelectedCount selected</span>
+    </div>
+    @if (FridgeStore.Ingredients.Count == 0)
+    {
+        <div class="empty-state"><i class="bi bi-basket2"></i>Add a few ingredients to your fridge to get recipe ideas.</div>
+    }
+    else
+    {
+        <div class="d-flex flex-wrap gap-2">
+            @foreach (var item in FridgeStore.Ingredients)
+            {
+                var expiring = FridgeMetrics.ClassifyExpiry(item.ExpiresAt, DateTimeOffset.Now) != ExpiryStatus.Fresh;
+                <label class="ingredient-chip @(SelectedItems.Contains(item.Id) ? "chip-have" : "chip-missing") d-inline-flex align-items-center gap-2 p-2" style="cursor:pointer">
+                    <input type="checkbox" checked="@SelectedItems.Contains(item.Id)" @onchange="args => ToggleItem(item.Id, args)" />
+                    <span>@item.Name</span>
+                    @if (expiring) { <i class="bi bi-alarm text-warning" title="Expiring soon"></i> }
+                </label>
+            }
+        </div>
+    }
+    <div class="d-flex flex-wrap align-items-end gap-3 mt-4">
+        <div>
+            <label class="form-label">Cooking mood</label>
+            <select class="form-select" @bind="DietaryPreference">
+                <option value="Any">Anything goes</option>
+                <option value="Vegetarian">Vegetarian</option>
+                <option value="High-Protein">High protein</option>
+                <option value="Quick">Quick · under 20 min</option>
+            </select>
+        </div>
+        <button class="btn btn-emerald" disabled="@(SelectedCount == 0 || IsGenerating)" @onclick="GenerateAsync">
+            @if (IsGenerating) { <span class="spinner-border spinner-border-sm me-2"></span> }
+            <i class="bi bi-stars me-2"></i>Generate smart recipes
+        </button>
+    </div>
+</section>
+
+@if (RecipeResults.Count > 0)
+{
+    <div class="d-flex align-items-end justify-content-between mb-3">
+        <div><h2 class="section-title">A few ideas to get you going</h2><p class="section-subtitle">Ranked by ingredient match, with a little extra love for what’s expiring.</p></div>
+        <span class="small text-muted">@RecipeResults.Count result(s)</span>
+    </div>
+    @foreach (var recipe in RecipeResults)
+    {
+        var expiringMatches = GetExpiringMatches(recipe);
+        <RecipeCard Recipe="recipe"
+                    PriorityScore="RecipePriorityScorer.Score(recipe, ExpiringNames)"
+                    ExpiringRescuedCount="expiringMatches.Count"
+                    CostSaved="GetCostSaved(recipe)"
+                    OnCook="CookAsync" />
+    }
+}
+else if (HasGenerated)
+{
+    <div class="panel-card empty-state"><i class="bi bi-emoji-smile"></i>No exact matches yet. Try adding another ingredient or selecting a different cooking mood.</div>
+}
+
+@code {
+    private readonly HashSet<Guid> SelectedItems = [];
+    private List<RecipeMatchDto> RecipeResults = [];
+    private string DietaryPreference = "Any";
+    private string? Notice;
+    private bool IsFallback;
+    private bool IsGenerating;
+    private bool HasGenerated;
+
+    private int SelectedCount => SelectedItems.Count;
+    private string[] SelectedNames => FridgeStore.Ingredients.Where(item => SelectedItems.Contains(item.Id)).Select(item => item.Name).ToArray();
+    private string[] ExpiringNames => FridgeStore.Ingredients
+        .Where(item => FridgeMetrics.ClassifyExpiry(item.ExpiresAt, DateTimeOffset.Now) != ExpiryStatus.Fresh)
+        .Select(item => Normalizer.Normalize(item.Name))
+        .ToArray();
+
+    protected override void OnInitialized() => FridgeStore.Changed += OnFridgeChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await FridgeStore.InitializeAsync();
+        foreach (var item in FridgeStore.Ingredients.Where(item =>
+                     FridgeMetrics.ClassifyExpiry(item.ExpiresAt, DateTimeOffset.Now) != ExpiryStatus.Fresh))
+        {
+            SelectedItems.Add(item.Id);
+        }
+        StateHasChanged();
+    }
+
+    private void ToggleItem(Guid id, ChangeEventArgs args)
+    {
+        if (args.Value is bool isChecked && isChecked)
+        {
+            SelectedItems.Add(id);
+        }
+        else
+        {
+            SelectedItems.Remove(id);
+        }
+    }
+
+    private async Task GenerateAsync()
+    {
+        IsGenerating = true;
+        Notice = null;
+        IsFallback = false;
+        HasGenerated = true;
+        try
+        {
+            var matches = await ApiClient.SearchRecipesAsync(SelectedNames);
+            RecipeResults = ApplyPreference(matches);
+            if (RecipeResults.Count == 0)
+            {
+                RecipeResults = ApplyPreference(SampleRecipeProvider.Generate(SelectedNames));
+                Notice = "The API returned no close matches, so we’ve added a few local starter ideas.";
+                IsFallback = true;
+            }
+        }
+        catch (Exception exception) when (exception is ApiClientException or HttpRequestException or System.Text.Json.JsonException)
+        {
+            RecipeResults = ApplyPreference(SampleRecipeProvider.Generate(SelectedNames));
+            Notice = $"Recipe API unavailable; showing local starter ideas instead. {exception.Message}";
+            IsFallback = true;
+        }
+        finally
+        {
+            IsGenerating = false;
+        }
+    }
+
+    private List<RecipeMatchDto> ApplyPreference(IEnumerable<RecipeMatchDto> recipes) =>
+        recipes
+            .Where(recipe => DietaryPreference switch
+            {
+                "High-Protein" => recipe.ProteinGramsPerServing >= 15,
+                "Quick" => recipe.PrepMinutes < 20,
+                "Vegetarian" => !HasMeat(recipe),
+                _ => true
+            })
+            .OrderByDescending(recipe => RecipePriorityScorer.Score(recipe, ExpiringNames))
+            .ToList();
+
+    private static bool HasMeat(RecipeMatchDto recipe)
+    {
+        var meatTerms = new[] { "chicken", "beef", "pork", "fish", "lamb", "turkey", "meat" };
+        var all = recipe.MatchedIngredients.Concat(recipe.MissingIngredients).Append(recipe.Title);
+        return all.Any(value => meatTerms.Any(term => value.Contains(term, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private List<string> GetExpiringMatches(RecipeMatchDto recipe)
+    {
+        var matched = recipe.MatchedIngredients.Select(Normalizer.Normalize).ToHashSet(StringComparer.Ordinal);
+        return ExpiringNames.Where(matched.Contains).Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    private decimal GetCostSaved(RecipeMatchDto recipe)
+    {
+        var rescued = GetExpiringMatches(recipe).ToHashSet(StringComparer.Ordinal);
+        return FridgeStore.Ingredients
+            .Where(item => rescued.Contains(Normalizer.Normalize(item.Name)))
+            .Sum(item => item.EstimatedCost);
+    }
+
+    private async Task CookAsync(RecipeMatchDto recipe)
+    {
+        var used = await FridgeStore.CookRecipeAsync(recipe.Title, recipe.MatchedIngredients);
+        SelectedItems.RemoveWhere(id => FridgeStore.Ingredients.All(item => item.Id != id));
+        Notice = $"{recipe.Title} is on the table. {used} fridge item(s) were rescued.";
+        IsFallback = false;
+        await NotifyLiveAsync($"Recipe cooked: {recipe.Title}. {used} fridge item(s) rescued.");
+        await GenerateAsync();
+    }
+
+    private async Task NotifyLiveAsync(string message)
+    {
+        try
+        {
+            await LiveClient.NotifyInventoryChangedAsync(message);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or HttpRequestException or TaskCanceledException or HubException)
+        {
+            Notice = $"{Notice} Live sync unavailable; the cooking update is saved on this device.";
+            IsFallback = true;
+        }
+    }
+
+    private void OnFridgeChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => FridgeStore.Changed -= OnFridgeChanged;
+}

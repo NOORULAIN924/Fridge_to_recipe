@@ -1,0 +1,36 @@
+@baseUrl = https://localhost:5001
+
+### Demo login (development only)
+POST {{baseUrl}}/api/auth/demo-login
+Content-Type: application/json
+
+{
+  "username": "demo.user",
+  "role": "User"
+}
+
+### Search recipes
+POST {{baseUrl}}/api/recipes/search
+Content-Type: application/json
+
+{
+  "ingredients": ["potato", "tomato", "onion"],
+  "maxResults": 10
+}
+
+### List recipes, optionally filtering title, ingredient, or maximum preparation time
+GET {{baseUrl}}/api/recipes?ingredient=potato&maxPrepMinutes=60
+
+### Get a recipe by ID
+GET {{baseUrl}}/api/recipes/1
+
+### Save a favorite (requires a bearer token)
+POST {{baseUrl}}/api/favorites/1
+Authorization: Bearer {{accessToken}}
+
+### List favorites (requires a bearer token)
+GET {{baseUrl}}/api/favorites
+Authorization: Bearer {{accessToken}}
+
+### Get dashboard statistics
+GET {{baseUrl}}/api/dashboard/stats

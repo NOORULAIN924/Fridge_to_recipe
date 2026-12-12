@@ -1,0 +1,154 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>FridgeRecipe.Api</name>
+    </assembly>
+    <members>
+        <member name="T:FridgeRecipe.Api.Contracts.DemoLoginRequest">
+            <summary>Credentials for requesting a development-only demo JWT.</summary>
+        </member>
+        <member name="P:FridgeRecipe.Api.Contracts.DemoLoginRequest.Username">
+            <summary>Stable demo identity used to associate saved favorites.</summary>
+        </member>
+        <member name="P:FridgeRecipe.Api.Contracts.DemoLoginRequest.Role">
+            <summary>Role to include in the demo JWT; supported values are User and Admin.</summary>
+        </member>
+        <member name="T:FridgeRecipe.Api.Contracts.DemoLoginResponse">
+            <summary>A bearer token and its expiration returned by demo login.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Contracts.DemoLoginResponse.#ctor(System.String,System.String,System.DateTimeOffset,System.String)">
+            <summary>A bearer token and its expiration returned by demo login.</summary>
+        </member>
+        <member name="T:FridgeRecipe.Api.Contracts.RecipeSummaryResponse">
+            <summary>A recipe summary for recipe and favorite lists.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Contracts.RecipeSummaryResponse.#ctor(System.Int32,System.String,System.String,System.Int32,System.Int32,System.Collections.Generic.IReadOnlyList{System.String})">
+            <summary>A recipe summary for recipe and favorite lists.</summary>
+        </member>
+        <member name="T:FridgeRecipe.Api.Contracts.RecipeIngredientResponse">
+            <summary>A recipe ingredient with its amount and optional status.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Contracts.RecipeIngredientResponse.#ctor(System.Int32,System.String,System.Decimal,System.String,System.Boolean)">
+            <summary>A recipe ingredient with its amount and optional status.</summary>
+        </member>
+        <member name="T:FridgeRecipe.Api.Contracts.RecipeDetailsResponse">
+            <summary>Full recipe details, including instructions and ingredient amounts.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Contracts.RecipeDetailsResponse.#ctor(System.Int32,System.String,System.String,System.String,System.Int32,System.Int32,System.Collections.Generic.IReadOnlyList{FridgeRecipe.Api.Contracts.RecipeIngredientResponse})">
+            <summary>Full recipe details, including instructions and ingredient amounts.</summary>
+        </member>
+        <member name="T:FridgeRecipe.Api.Contracts.FavoriteSavedResponse">
+            <summary>Confirms that a recipe is saved to the authenticated user's favorites.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Contracts.FavoriteSavedResponse.#ctor(System.Int32,System.Boolean)">
+            <summary>Confirms that a recipe is saved to the authenticated user's favorites.</summary>
+        </member>
+        <member name="T:FridgeRecipe.Api.Contracts.SearchRecipesRequest">
+            <summary>Ingredients and result limit for a recipe search.</summary>
+        </member>
+        <member name="P:FridgeRecipe.Api.Contracts.SearchRecipesRequest.Ingredients">
+            <summary>Ingredients currently available to the user.</summary>
+        </member>
+        <member name="P:FridgeRecipe.Api.Contracts.SearchRecipesRequest.MaxResults">
+            <summary>Maximum number of ranked matches to return.</summary>
+        </member>
+        <member name="T:FridgeRecipe.Api.Controllers.AuthController">
+            <summary>Issues development-only demo authentication tokens.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Controllers.AuthController.#ctor(Microsoft.Extensions.Configuration.IConfiguration,Microsoft.AspNetCore.Hosting.IWebHostEnvironment)">
+            <summary>Issues development-only demo authentication tokens.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Controllers.AuthController.DemoLogin(FridgeRecipe.Api.Contracts.DemoLoginRequest,System.Threading.CancellationToken)">
+            <summary>Creates a demo JWT for a User or Admin without an external identity provider.</summary>
+        </member>
+        <member name="T:FridgeRecipe.Api.Controllers.DashboardController">
+            <summary>Provides aggregate search and recipe dashboard information.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Controllers.DashboardController.#ctor(FridgeRecipe.Application.UseCases.GetDashboardStatsUseCase)">
+            <summary>Provides aggregate search and recipe dashboard information.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Controllers.DashboardController.GetStats(System.Threading.CancellationToken)">
+            <summary>Returns dashboard summary cards, top ingredients, popular recipes, and weekly trends.</summary>
+        </member>
+        <member name="T:FridgeRecipe.Api.Controllers.FavoritesController">
+            <summary>Manages the authenticated user's favorite recipes.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Controllers.FavoritesController.#ctor(FridgeRecipe.Api.Services.IRecipeCatalogService,FridgeRecipe.Application.UseCases.SaveFavoriteUseCase,FridgeRecipe.Application.Interfaces.IBackgroundTaskQueue)">
+            <summary>Manages the authenticated user's favorite recipes.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Controllers.FavoritesController.Save(System.Int32,System.Threading.CancellationToken)">
+            <summary>Saves a recipe to the authenticated user's favorites.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Controllers.FavoritesController.GetAll(System.Threading.CancellationToken)">
+            <summary>Returns the authenticated user's saved recipes.</summary>
+        </member>
+        <member name="T:FridgeRecipe.Api.Controllers.RecipesController">
+            <summary>Searches, lists, and retrieves recipes.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Controllers.RecipesController.#ctor(FridgeRecipe.Application.UseCases.SearchRecipesUseCase,FridgeRecipe.Api.Services.IRecipeCatalogService)">
+            <summary>Searches, lists, and retrieves recipes.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Controllers.RecipesController.Search(FridgeRecipe.Api.Contracts.SearchRecipesRequest,System.Threading.CancellationToken)">
+            <summary>Returns ranked recipe matches for the supplied ingredients.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Controllers.RecipesController.GetById(System.Int32,System.Threading.CancellationToken)">
+            <summary>Returns full recipe details by ID.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Controllers.RecipesController.GetAll(System.String,System.String,System.Nullable{System.Int32},System.Threading.CancellationToken)">
+            <summary>Returns recipes filtered by title, ingredient, and maximum preparation time.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Services.IRecipeCatalogService.GetRecipesAsync(System.String,System.String,System.Nullable{System.Int32},System.Threading.CancellationToken)">
+            <summary>Returns recipes matching the optional catalog filters.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Services.IRecipeCatalogService.GetRecipeByIdAsync(System.Int32,System.Threading.CancellationToken)">
+            <summary>Returns one recipe with ingredient details, or null when it does not exist.</summary>
+        </member>
+        <member name="M:FridgeRecipe.Api.Services.IRecipeCatalogService.GetFavoritesAsync(System.String,System.Threading.CancellationToken)">
+            <summary>Returns the recipes saved by the specified user.</summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Type)">
+            <summary>
+            Generates a documentation comment ID for a type.
+            Example: T:Namespace.Outer+Inner`1 becomes T:Namespace.Outer.Inner`1
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Reflection.PropertyInfo)">
+            <summary>
+            Generates a documentation comment ID for a property.
+            Example: P:Namespace.ContainingType.PropertyName or for an indexer P:Namespace.ContainingType.Item(System.Int32)
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Type,System.String)">
+            <summary>
+            Generates a documentation comment ID for a property given its container type and property name.
+            Example: P:Namespace.ContainingType.PropertyName
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Reflection.MethodInfo)">
+            <summary>
+            Generates a documentation comment ID for a method (or constructor).
+            For example:
+              M:Namespace.ContainingType.MethodName(ParamType1,ParamType2)~ReturnType
+              M:Namespace.ContainingType.#ctor(ParamType)
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.GetTypeDocId(System.Type,System.Boolean,System.Boolean)">
+            <summary>
+            Generates a documentation ID string for a type.
+            This method handles nested types (replacing '+' with '.'),
+            generic types, arrays, pointers, by-ref types, and generic parameters.
+            The <paramref name="includeGenericArguments"/> flag controls whether
+            constructed generic type arguments are emitted, while <paramref name="omitGenericArity"/>
+            controls whether the generic arity marker (e.g. "`1") is appended.
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.NormalizeDocId(System.String)">
+            <summary>
+            Normalizes a documentation comment ID to match the compiler-style format.
+            Strips the return type suffix for ordinary methods but retains it for conversion operators.
+            </summary>
+            <param name="docId">The documentation comment ID to normalize.</param>
+            <returns>The normalized documentation comment ID.</returns>
+        </member>
+    </members>
+</doc>

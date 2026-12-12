@@ -1,0 +1,204 @@
+@page "/fridge"
+@implements IDisposable
+@inject FridgeInventoryService FridgeStore
+@inject DashboardSignalRClient LiveClient
+
+<PageTitle>My fridge · Fridge to Recipe</PageTitle>
+
+<div class="page-heading">
+    <div>
+        <span class="heading-eyebrow">YOUR SMART FRIDGE</span>
+        <h1>Know what’s inside.</h1>
+        <p>Keep track of what you have, and give it a delicious next step.</p>
+    </div>
+    <button class="btn btn-emerald" @onclick="() => ShowAddForm = true"><i class="bi bi-plus-lg me-2"></i>Add ingredient</button>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Notice))
+{
+    <div class="@(IsError ? "notice-banner error" : "toast-banner")">@Notice</div>
+}
+
+<div class="inventory-toolbar">
+    <div class="search-box"><i class="bi bi-search"></i><input placeholder="Search your fridge…" @bind="SearchTerm" @bind:event="oninput" /></div>
+    <div class="filter-pills">
+        @foreach (var category in Categories)
+        {
+            <button class="filter-pill @(SelectedCategory == category ? "active" : "")" @onclick="() => SelectedCategory = category">@category</button>
+        }
+    </div>
+</div>
+
+<section class="panel-card p-0 overflow-hidden">
+    @if (FilteredIngredients.Count == 0)
+    {
+        <div class="empty-state"><i class="bi bi-snow"></i>No ingredients match this view. Add a little something to get started.</div>
+    }
+    else
+    {
+        <table class="inventory-table">
+            <thead><tr><th>Ingredient</th><th>Category</th><th>Quantity</th><th>Use by</th><th>Est. cost</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+                @foreach (var item in FilteredIngredients)
+                {
+                    <tr>
+                        <td><span class="ingredient-name">@item.Name</span></td>
+                        <td><span class="ingredient-category">@item.Category</span></td>
+                        <td>@item.Quantity.ToString("0.##") @item.Unit</td>
+                        <td><div class="expiry-status"><span>@item.ExpiresAt.ToLocalTime().ToString("MMM d, yyyy")</span><ExpiryBadge ExpiresAt="item.ExpiresAt" /></div></td>
+                        <td>$@item.EstimatedCost.ToString("0.00")</td>
+                        <td><div class="item-actions">
+                            <button class="icon-button" title="Consume" aria-label="Consume @item.Name" @onclick="() => ConsumeAsync(item)"><i class="bi bi-check2-circle"></i></button>
+                            <button class="icon-button" title="Mark wasted" aria-label="Mark @item.Name wasted" @onclick="() => WasteAsync(item)"><i class="bi bi-trash3"></i></button>
+                            <button class="icon-button danger" title="Delete" aria-label="Delete @item.Name" @onclick="() => DeleteAsync(item)"><i class="bi bi-x-lg"></i></button>
+                        </div></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+<div class="d-flex align-items-center gap-2 mt-3 text-muted small">
+    <i class="bi bi-info-circle"></i>
+    <span>Consuming items updates your savings. Marking something wasted removes it without adding savings.</span>
+</div>
+
+@if (ShowAddForm)
+{
+    <div class="modal-backdrop-custom" @onclick="CloseAddForm">
+        <section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="add-title" @onclick:stopPropagation="true">
+            <div class="modal-header-custom"><h2 id="add-title">Add to your fridge</h2><button class="icon-button" @onclick="CloseAddForm" aria-label="Close"><i class="bi bi-x-lg"></i></button></div>
+            <EditForm Model="Form" OnValidSubmit="AddAsync">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="row g-3">
+                    <div class="col-md-6"><label class="form-label">Ingredient name</label><InputText class="form-control" @bind-Value="Form.Name" placeholder="e.g. Baby spinach" /></div>
+                    <div class="col-md-6"><label class="form-label">Category</label><InputSelect class="form-select" @bind-Value="Form.Category">@foreach (var category in Categories.Skip(1)) { <option value="@category">@category</option> }</InputSelect></div>
+                    <div class="col-md-4"><label class="form-label">Quantity</label><InputNumber class="form-control" @bind-Value="Form.Quantity" min="0.01" step="0.01" /></div>
+                    <div class="col-md-4"><label class="form-label">Unit</label><InputSelect class="form-select" @bind-Value="Form.Unit"><option>g</option><option>kg</option><option>ml</option><option>pcs</option></InputSelect></div>
+                    <div class="col-md-4"><label class="form-label">Expiry date</label><InputDate class="form-control" @bind-Value="Form.ExpiryDate" /></div>
+                    <div class="col-md-6"><label class="form-label">Estimated cost ($)</label><InputNumber class="form-control" @bind-Value="Form.EstimatedCost" min="0" step="0.01" /></div>
+                </div>
+                <div class="d-flex justify-content-end gap-2 mt-4"><button type="button" class="btn btn-outline-secondary" @onclick="CloseAddForm">Cancel</button><button type="submit" class="btn btn-emerald"><i class="bi bi-plus-lg me-1"></i>Add ingredient</button></div>
+            </EditForm>
+        </section>
+    </div>
+}
+
+@code {
+    private static readonly string[] Categories = ["All", "Vegetables", "Dairy", "Meat", "Grains", "Spices", "Other"];
+    private readonly AddIngredientForm Form = new();
+    private string SearchTerm = string.Empty;
+    private string SelectedCategory = "All";
+    private bool ShowAddForm;
+    private bool IsError;
+    private string? Notice;
+
+    private List<FridgeIngredient> FilteredIngredients => FridgeStore.Ingredients
+        .Where(item => SelectedCategory == "All" || item.Category == SelectedCategory)
+        .Where(item => string.IsNullOrWhiteSpace(SearchTerm) || item.Name.Contains(SearchTerm, StringComparison.OrdinalIgnoreCase))
+        .OrderBy(item => item.ExpiresAt)
+        .ToList();
+
+    protected override void OnInitialized() => FridgeStore.Changed += OnFridgeChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await FridgeStore.InitializeAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        if (Form.ExpiryDate is null || string.IsNullOrWhiteSpace(Form.Name))
+        {
+            return;
+        }
+
+        var item = new FridgeIngredient(
+            Guid.NewGuid(),
+            Form.Name.Trim(),
+            Form.Category,
+            Form.Quantity,
+            Form.Unit,
+            new DateTimeOffset(DateTime.SpecifyKind(Form.ExpiryDate.Value.Date, DateTimeKind.Local)),
+            Form.EstimatedCost,
+            Form.Quantity);
+        await FridgeStore.AddAsync(item);
+        ShowAddForm = false;
+        Notice = $"{item.Name} is in your fridge.";
+        IsError = false;
+        await NotifyLiveAsync($"Fridge updated: {item.Name} was added.");
+        ResetForm();
+    }
+
+    private Task ConsumeAsync(FridgeIngredient item) =>
+        ApplyChangeAsync(item, () => FridgeStore.ConsumeAsync(item.Id), $"{item.Name} was consumed.");
+
+    private Task WasteAsync(FridgeIngredient item) =>
+        ApplyChangeAsync(item, () => FridgeStore.WasteAsync(item.Id), $"{item.Name} was marked wasted.");
+
+    private Task DeleteAsync(FridgeIngredient item) =>
+        ApplyChangeAsync(item, () => FridgeStore.DeleteAsync(item.Id), $"{item.Name} was removed.");
+
+    private async Task ApplyChangeAsync(FridgeIngredient item, Func<Task> change, string message)
+    {
+        await change();
+        Notice = message;
+        IsError = false;
+        await NotifyLiveAsync($"Fridge activity: {message}");
+    }
+
+    private async Task NotifyLiveAsync(string message)
+    {
+        try
+        {
+            await LiveClient.NotifyInventoryChangedAsync(message);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or HttpRequestException or TaskCanceledException or HubException)
+        {
+            Notice = $"{Notice} Live sync unavailable; this change is saved on this device.";
+            IsError = true;
+        }
+    }
+
+    private void CloseAddForm() => ShowAddForm = false;
+    private void ResetForm()
+    {
+        Form.Name = string.Empty;
+        Form.Category = "Vegetables";
+        Form.Quantity = 1;
+        Form.Unit = "g";
+        Form.ExpiryDate = DateTime.Today.AddDays(3);
+        Form.EstimatedCost = 0;
+    }
+
+    private void OnFridgeChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => FridgeStore.Changed -= OnFridgeChanged;
+
+    private sealed class AddIngredientForm
+    {
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(80, MinimumLength = 2)]
+        public string Name { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required]
+        public string Category { get; set; } = "Vegetables";
+
+        [System.ComponentModel.DataAnnotations.Range(typeof(decimal), "0.01", "100000")]
+        public decimal Quantity { get; set; } = 1;
+
+        [System.ComponentModel.DataAnnotations.Required]
+        public string Unit { get; set; } = "g";
+
+        [System.ComponentModel.DataAnnotations.Required]
+        public DateTime? ExpiryDate { get; set; } = DateTime.Today.AddDays(3);
+
+        [System.ComponentModel.DataAnnotations.Range(typeof(decimal), "0", "1000000")]
+        public decimal EstimatedCost { get; set; }
+    }
+}

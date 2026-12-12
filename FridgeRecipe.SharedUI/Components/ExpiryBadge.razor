@@ -1,0 +1,21 @@
+@{
+    var status = FridgeMetrics.ClassifyExpiry(ExpiresAt, DateTimeOffset.Now);
+}
+<span class="expiry-badge expiry-@status.ToString().ToLowerInvariant()">
+    @switch (status)
+    {
+        case ExpiryStatus.ExpiredOrToday:
+            <span>Today / expired</span>
+            break;
+        case ExpiryStatus.ExpiringSoon:
+            <span>Expiring soon</span>
+            break;
+        default:
+            <span>Fresh</span>
+            break;
+    }
+</span>
+
+@code {
+    [Parameter] public DateTimeOffset ExpiresAt { get; set; }
+}

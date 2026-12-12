@@ -1,0 +1,91 @@
+@inherits LayoutComponentBase
+@implements IAsyncDisposable
+@inject ApiClientService ApiClient
+@inject DashboardSignalRClient LiveClient
+@inject NavigationManager Navigation
+
+<div class="app-shell">
+    <aside class="sidebar">
+        <a class="brand-lockup" href="/">
+            <span class="brand-mark"><i class="bi bi-recycle"></i></span>
+            <span><strong>Fridge to</strong><strong class="brand-accent">Recipe</strong></span>
+        </a>
+        <NavMenu />
+        <div class="sidebar-tip">
+            <i class="bi bi-lightbulb"></i>
+            <p class="mb-1">Small saves add up.</p>
+            <span>Use what you have. Love what you cook.</span>
+        </div>
+        <div class="sidebar-footer">A little less waste, every day <i class="bi bi-heart-fill"></i></div>
+    </aside>
+
+    <main class="main-shell">
+        <header class="topbar">
+            <div>
+                <span class="eyebrow">YOUR KITCHEN, IN BALANCE</span>
+                <div class="topbar-subtitle">A fresher way to plan what’s next.</div>
+            </div>
+            <div class="topbar-actions">
+                <span class="live-badge live-@LiveState.ToLowerInvariant()">
+                    <span class="live-dot"></span>
+                    Live Sync: @LiveState
+                </span>
+                @if (string.IsNullOrWhiteSpace(CurrentUser))
+                {
+                    <a class="btn btn-outline-emerald btn-sm" href="/login">Sign in</a>
+                }
+                else
+                {
+                    <span class="user-badge"><i class="bi bi-person-circle"></i> @CurrentUser</span>
+                    <button class="btn btn-link btn-sm logout-button" @onclick="LogoutAsync">Log out</button>
+                }
+            </div>
+        </header>
+        <section class="page-content">
+            @Body
+        </section>
+    </main>
+</div>
+
+@code {
+    private string? CurrentUser;
+    private string LiveState => LiveClient.ConnectionState;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        ApiClient.AuthenticationChanged += OnAuthenticationChanged;
+        LiveClient.ConnectionStateChanged += OnConnectionStateChanged;
+        CurrentUser = await ApiClient.GetCurrentUserAsync();
+        await LiveClient.StartAsync();
+        StateHasChanged();
+    }
+
+    private void OnAuthenticationChanged() =>
+        _ = InvokeAsync(async () =>
+        {
+            CurrentUser = await ApiClient.GetCurrentUserAsync();
+            await LiveClient.RestartAsync();
+            StateHasChanged();
+        });
+
+    private void OnConnectionStateChanged(string state) =>
+        _ = InvokeAsync(StateHasChanged);
+
+    private async Task LogoutAsync()
+    {
+        await ApiClient.LogoutAsync();
+        Navigation.NavigateTo("/login");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        ApiClient.AuthenticationChanged -= OnAuthenticationChanged;
+        LiveClient.ConnectionStateChanged -= OnConnectionStateChanged;
+        await LiveClient.DisposeAsync();
+    }
+}

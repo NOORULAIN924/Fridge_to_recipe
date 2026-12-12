@@ -1,0 +1,76 @@
+<article class="recipe-card">
+    <div class="recipe-card-top">
+        <div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="match-pill">@PriorityScore.ToString("0")% match</span>
+                @if (ExpiringRescuedCount > 0)
+                {
+                    <span class="rescue-pill"><i class="bi bi-stars"></i> Rescues @ExpiringRescuedCount expiring</span>
+                }
+            </div>
+            <h3 class="h5 mt-3 mb-1">@Recipe.Title</h3>
+            <p class="text-muted mb-0">@Recipe.Description</p>
+        </div>
+        <div class="recipe-quick-stats">
+            <span><i class="bi bi-clock"></i> @Recipe.PrepMinutes min</span>
+            <span><i class="bi bi-people"></i> @Recipe.Servings servings</span>
+        </div>
+    </div>
+
+    <div class="recipe-stat-row">
+        <div><small>Cost rescued</small><strong>$@CostSaved.ToString("0.00")</strong></div>
+        <div><small>Calories / serving</small><strong>@Recipe.CaloriesPerServing.ToString("0") kcal</strong></div>
+        <div><small>Protein</small><strong>@Recipe.ProteinGramsPerServing.ToString("0.#") g</strong></div>
+        <div><small>Carbs · Fat</small><strong>@Recipe.CarbsGramsPerServing.ToString("0.#") · @Recipe.FatGramsPerServing.ToString("0.#") g</strong></div>
+    </div>
+
+    <div class="row g-3 mt-1">
+        <div class="col-md-5">
+            <h4 class="recipe-subtitle">You have</h4>
+            <div class="d-flex gap-1 flex-wrap">
+                @foreach (var ingredient in Recipe.MatchedIngredients)
+                {
+                    <span class="ingredient-chip chip-have">@ingredient</span>
+                }
+            </div>
+            @if (Recipe.MissingIngredients.Count > 0)
+            {
+                <h4 class="recipe-subtitle mt-3">Still needed</h4>
+                <div class="d-flex gap-1 flex-wrap">
+                    @foreach (var ingredient in Recipe.MissingIngredients)
+                    {
+                        <span class="ingredient-chip chip-missing">@ingredient</span>
+                    }
+                </div>
+            }
+        </div>
+        <div class="col-md-7">
+            <h4 class="recipe-subtitle">How to make it</h4>
+            <ol class="recipe-instructions">
+                @foreach (var instruction in Instructions)
+                {
+                    <li>@instruction</li>
+                }
+            </ol>
+        </div>
+    </div>
+
+    <button class="btn btn-emerald mt-3" @onclick="HandleCook">
+        <i class="bi bi-fire me-2"></i>Cooked this recipe!
+    </button>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public RecipeMatchDto Recipe { get; set; } = default!;
+    [Parameter] public decimal PriorityScore { get; set; }
+    [Parameter] public int ExpiringRescuedCount { get; set; }
+    [Parameter] public decimal CostSaved { get; set; }
+    [Parameter] public EventCallback<RecipeMatchDto> OnCook { get; set; }
+
+    private IEnumerable<string> Instructions =>
+        Recipe.Instructions
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => !string.IsNullOrWhiteSpace(line));
+
+    private Task HandleCook() => OnCook.InvokeAsync(Recipe);
+}

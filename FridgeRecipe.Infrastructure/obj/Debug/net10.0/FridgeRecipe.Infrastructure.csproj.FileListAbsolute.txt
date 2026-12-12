@@ -16,3 +16,4 @@ E:\FSWD\FridgeRecipe.Infrastructure\obj\Debug\net10.0\FridgeRecipe.Infrastructur
 E:\FSWD\FridgeRecipe.Infrastructure\obj\Debug\net10.0\refint\FridgeRecipe.Infrastructure.dll
 E:\FSWD\FridgeRecipe.Infrastructure\obj\Debug\net10.0\FridgeRecipe.Infrastructure.pdb
 E:\FSWD\FridgeRecipe.Infrastructure\obj\Debug\net10.0\ref\FridgeRecipe.Infrastructure.dll
+E:\FSWD\FridgeRecipe.Infrastructure\obj\Debug\net10.0\FridgeRecipe.Infrastructure.sourcelink.json

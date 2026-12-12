@@ -1,0 +1,23 @@
+@if (Activities.Count == 0)
+{
+    <div class="text-muted py-3">Your fridge activity will appear here.</div>
+}
+else
+{
+    <div class="activity-feed">
+        @foreach (var activity in Activities.Take(6))
+        {
+            <div class="activity-entry">
+                <span class="activity-dot activity-@activity.Kind.ToString().ToLowerInvariant()"></span>
+                <div class="flex-grow-1">
+                    <div class="activity-message">@activity.Message</div>
+                    <small class="text-muted">@activity.OccurredAt.ToLocalTime().ToString("MMM d · h:mm tt")</small>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<FridgeActivity> Activities { get; set; } = [];
+}

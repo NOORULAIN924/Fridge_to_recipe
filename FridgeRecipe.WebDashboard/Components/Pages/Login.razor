@@ -1,0 +1,123 @@
+@page "/login"
+@inject ApiClientService ApiClient
+@inject NavigationManager Navigation
+@using Microsoft.JSInterop
+
+<PageTitle>Sign in · Fridge to Recipe</PageTitle>
+
+<div class="login-shell">
+    <section class="login-card">
+        <div class="brand-mark"><i class="bi bi-recycle"></i></div>
+        <span class="heading-eyebrow d-block mt-3">WELCOME TO A FRESHER ROUTINE</span>
+        <h1>@(IsRegister ? "Make room for good." : "Welcome back.")</h1>
+        <p class="text-muted">Sign in to keep your kitchen in balance and your good ideas close.</p>
+
+        @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+        {
+            <div class="notice-banner error">@ErrorMessage</div>
+        }
+        @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+        {
+            <div class="toast-banner">@SuccessMessage</div>
+        }
+
+        <button class="demo-login-button" disabled="@IsBusy" @onclick="QuickDemoLoginAsync">
+            <i class="bi bi-stars me-2"></i>One-Click Demo Login
+        </button>
+        <p class="small text-muted text-center mt-2 mb-0">No external account needed. We’ll stock a sample fridge on your first visit.</p>
+
+        <div class="login-divider">or @(IsRegister ? "create an account" : "sign in with email")</div>
+
+        <EditForm Model="Form" OnValidSubmit="SubmitAsync">
+            <DataAnnotationsValidator />
+            <div class="mb-3">
+                <label class="form-label">Email address</label>
+                <InputText class="form-control" type="email" autocomplete="email" @bind-Value="Form.Email" placeholder="you@example.com" />
+                <ValidationMessage For="() => Form.Email" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Password</label>
+                <InputText class="form-control" type="password" autocomplete="current-password" @bind-Value="Form.Password" placeholder="At least 8 characters" />
+                <ValidationMessage For="() => Form.Password" />
+            </div>
+            <div class="small text-muted mb-3">This starter UI uses the development demo-token endpoint. Passwords are checked in the browser only and are not sent or stored.</div>
+            <button type="submit" class="btn btn-emerald w-100" disabled="@IsBusy">
+                @if (IsBusy) { <span class="spinner-border spinner-border-sm me-2"></span> }
+                @(IsRegister ? "Create demo account" : "Sign in")
+            </button>
+        </EditForm>
+        <div class="text-center small text-muted mt-4">
+            @(IsRegister ? "Already have a demo account?" : "New to Fridge to Recipe?")
+            <button class="btn btn-link btn-sm p-0 ms-1" @onclick="ToggleMode">@((IsRegister ? "Sign in" : "Create an account"))</button>
+        </div>
+    </section>
+</div>
+
+@code {
+    private readonly LoginForm Form = new();
+    private bool IsRegister;
+    private bool IsBusy;
+    private string? ErrorMessage;
+    private string? SuccessMessage;
+
+    private async Task QuickDemoLoginAsync()
+    {
+        await SignInAsync("demo.cook@fridge.local");
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (Form.Password.Length < 8)
+        {
+            ErrorMessage = "Use at least 8 characters for the demo password.";
+            return;
+        }
+
+        await SignInAsync(Form.Email);
+    }
+
+    private async Task SignInAsync(string email)
+    {
+        IsBusy = true;
+        ErrorMessage = null;
+        SuccessMessage = null;
+        try
+        {
+            if (IsRegister)
+            {
+                await ApiClient.RegisterAsync(email, Form.Password);
+            }
+            else
+            {
+                await ApiClient.LoginAsync(email, Form.Password);
+            }
+
+            SuccessMessage = "You’re in. Your sample fridge is ready.";
+            Navigation.NavigateTo("/");
+        }
+        catch (Exception exception) when (exception is ApiClientException or HttpRequestException or JSException)
+        {
+            ErrorMessage = $"Could not sign in: {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private void ToggleMode()
+    {
+        IsRegister = !IsRegister;
+        ErrorMessage = null;
+    }
+
+    private sealed class LoginForm
+    {
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required]
+        public string Password { get; set; } = string.Empty;
+    }
+}

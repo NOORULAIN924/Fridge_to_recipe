@@ -19,16 +19,14 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
-        var connectionString = configuration.GetConnectionString("Supabase")
-            ?? configuration["Supabase:ConnectionString"];
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException(
-                "Configure the Supabase database connection using ConnectionStrings:Supabase or Supabase:ConnectionString.");
-        }
-
+        var connectionString = configuration.GetConnectionString("DefaultConnection");
         services.AddDbContext<AppDbContext>(options =>
-            options.UseNpgsql(connectionString, postgres => postgres.UseVector()));
+        {
+            if (!string.IsNullOrWhiteSpace(connectionString))
+            {
+                options.UseNpgsql(connectionString, postgres => postgres.UseVector());
+            }
+        });
         services.AddMemoryCache();
         services.AddSingleton<ICacheService, MemoryCacheService>();
         services.AddSingleton<BackgroundTaskQueue>();

@@ -45,6 +45,15 @@ public sealed class ActivityRepository(
                 favorite => favorite.UserId == userId && favorite.RecipeId == recipeId,
                 cancellationToken);
 
+    public async Task<IReadOnlyList<FavoriteRecipe>> GetFavoritesAsync(
+        string userId,
+        CancellationToken cancellationToken = default) =>
+        await dbContext.FavoriteRecipes
+            .AsNoTracking()
+            .Where(favorite => favorite.UserId == userId)
+            .OrderByDescending(favorite => favorite.SavedAt)
+            .ToArrayAsync(cancellationToken);
+
     public async Task AddFavoriteAsync(
         FavoriteRecipe favorite,
         CancellationToken cancellationToken = default)
@@ -104,7 +113,8 @@ public sealed class ActivityRepository(
                 item.SearchCount))
             .ToArray();
 
-        var currentWeek = GetMonday(DateOnly.FromDateTime(DateTime.UtcNow));
+        var currentDate = DateOnly.FromDateTime(DateTime.UtcNow);
+        var currentWeek = GetMonday(currentDate);
         var firstWeek = currentWeek.AddDays(-7 * 11);
         var weeklySearchCounts = Enumerable.Range(0, 12)
             .Select(offset =>
@@ -119,6 +129,13 @@ public sealed class ActivityRepository(
                 return new WeeklySearchCountDto(weekStarting, count);
             })
             .ToArray();
+        var searchesThisWeek = histories.Count(history =>
+        {
+            var searchedOn = DateOnly.FromDateTime(history.SearchedAt.UtcDateTime);
+            return searchedOn >= currentWeek && searchedOn < currentWeek.AddDays(7);
+        });
+        var totalFavorites = await dbContext.FavoriteRecipes.CountAsync(cancellationToken);
+        var availableRecipes = await dbContext.Recipes.CountAsync(cancellationToken);
 
         var commonPairs = ingredientSearches
             .SelectMany(item => GetPairs(item.Ingredients))
@@ -136,6 +153,11 @@ public sealed class ActivityRepository(
 
         return new DashboardStatsDto(
             histories.Length,
+            new DashboardSummaryCardsDto(
+                histories.Length,
+                totalFavorites,
+                availableRecipes,
+                searchesThisWeek),
             topIngredients,
             popularRecipes,
             weeklySearchCounts,

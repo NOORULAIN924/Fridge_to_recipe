@@ -13,3 +13,4 @@ E:\FSWD\FridgeRecipe.Application\obj\Debug\net10.0\FridgeRecipe.Application.dll
 E:\FSWD\FridgeRecipe.Application\obj\Debug\net10.0\refint\FridgeRecipe.Application.dll
 E:\FSWD\FridgeRecipe.Application\obj\Debug\net10.0\FridgeRecipe.Application.pdb
 E:\FSWD\FridgeRecipe.Application\obj\Debug\net10.0\ref\FridgeRecipe.Application.dll
+E:\FSWD\FridgeRecipe.Application\obj\Debug\net10.0\FridgeRecipe.Application.sourcelink.json
