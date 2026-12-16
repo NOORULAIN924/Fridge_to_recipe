@@ -1,0 +1,217 @@
+@inject ApiClientService ApiClient
+@inject FridgeInventoryService FridgeStore
+@inject NavigationManager Navigation
+
+<div class="fridge-scan">
+    <label class="btn btn-outline-emerald scan-upload-button @(IsScanning ? "disabled" : "")">
+        <i class="bi bi-camera me-2"></i>📷 Scan Fridge Photo (AI Vision)
+        <InputFile class="scan-file-input" accept="image/*" OnChange="ScanAsync" disabled="@IsScanning" />
+    </label>
+
+    @if (IsScanning)
+    {
+        <div class="scan-loading" role="status">
+            <span class="spinner-border spinner-border-sm me-2"></span>Scanning fridge with AI Vision...
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Error))
+    {
+        <div class="notice-banner error mt-3" role="alert">@Error</div>
+    }
+
+    @if (ShowPreview)
+    {
+        <div class="modal-backdrop-custom" @onclick="ClosePreview">
+            <section class="modal-panel scan-preview" role="dialog" aria-modal="true" aria-labelledby="scan-title" @onclick:stopPropagation="true">
+                <div class="modal-header-custom">
+                    <div>
+                        <h2 id="scan-title">Review detected ingredients</h2>
+                        <p class="section-subtitle">Uncheck anything you don’t want to add, or edit the details.</p>
+                    </div>
+                    <button class="icon-button" @onclick="ClosePreview" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+                </div>
+
+                @if (ScanResults.Count == 0)
+                {
+                    <div class="empty-state">No food ingredients were detected. Try another photo.</div>
+                }
+                else
+                {
+                    <div class="scan-ingredient-list">
+                        @foreach (var item in ScanResults)
+                        {
+                            <div class="scan-ingredient">
+                                <label class="scan-select">
+                                    <input type="checkbox" @bind="item.Selected" aria-label="Add @item.Name" />
+                                </label>
+                                <div class="scan-ingredient-fields">
+                                    <div class="row g-2">
+                                        <div class="col-md-5">
+                                            <label class="form-label">Ingredient</label>
+                                            <InputText class="form-control" @bind-Value="item.Name" />
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label">Category</label>
+                                            <InputSelect class="form-select" @bind-Value="item.Category">
+                                                @foreach (var category in Categories)
+                                                {
+                                                    <option value="@category">@category</option>
+                                                }
+                                            </InputSelect>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label">Quantity</label>
+                                            <InputNumber class="form-control" @bind-Value="item.EstimatedQuantity" min="0.01" step="0.01" />
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label">Unit</label>
+                                            <InputText class="form-control" @bind-Value="item.Unit" />
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label">Use within (days)</label>
+                                            <InputNumber class="form-control" @bind-Value="item.SuggestedExpiryDays" min="0" />
+                                        </div>
+                                        <div class="col-md-4 d-flex align-items-end">
+                                            <span class="small text-muted">AI confidence: @item.Confidence.ToString("P0")</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(Notice))
+                {
+                    <div class="toast-banner mt-3" role="status">@Notice</div>
+                }
+
+                <div class="d-flex flex-wrap justify-content-end gap-2 mt-4">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="ClosePreview">Cancel</button>
+                    <button type="button" class="btn btn-outline-emerald" disabled="@(SelectedCount == 0)" @onclick="AddAllAsync">
+                        Add All to My Fridge
+                    </button>
+                    <button type="button" class="btn btn-emerald" disabled="@(SelectedCount == 0)" @onclick="FindRecipesAsync">
+                        Find Recipes Now
+                    </button>
+                </div>
+            </section>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly string[] Categories = ["Vegetables", "Dairy", "Meat", "Grains", "Spices", "Other"];
+    private readonly List<ScannedIngredient> ScanResults = [];
+    private bool IsScanning;
+    private bool ShowPreview;
+    private string? Error;
+    private string? Notice;
+
+    [Parameter]
+    public EventCallback<IReadOnlyList<string>> OnIngredientsAdded { get; set; }
+
+    [Parameter]
+    public EventCallback<IReadOnlyList<string>> OnFindRecipes { get; set; }
+
+    private int SelectedCount => ScanResults.Count(item =>
+        item.Selected
+        && !string.IsNullOrWhiteSpace(item.Name)
+        && item.EstimatedQuantity > 0);
+
+    private async Task ScanAsync(InputFileChangeEventArgs args)
+    {
+        var file = args.File;
+        if (file is null)
+        {
+            return;
+        }
+
+        Error = null;
+        Notice = null;
+        ScanResults.Clear();
+        ShowPreview = false;
+        if (file.Size > 5 * 1024 * 1024)
+        {
+            Error = "The selected image must be 5 MB or smaller.";
+            return;
+        }
+
+        IsScanning = true;
+        try
+        {
+            var detected = await ApiClient.ScanFridgeImageAsync(file);
+            ScanResults.AddRange(detected.Select(item => new ScannedIngredient(item)));
+            ShowPreview = true;
+        }
+        catch (Exception exception) when (exception is ApiClientException
+            or HttpRequestException
+            or IOException
+            or System.Text.Json.JsonException)
+        {
+            Error = $"Could not scan this photo. {exception.Message}";
+        }
+        finally
+        {
+            IsScanning = false;
+        }
+    }
+
+    private Task AddAllAsync() => AddSelectedAsync(findRecipes: false);
+
+    private Task FindRecipesAsync() => AddSelectedAsync(findRecipes: true);
+
+    private async Task AddSelectedAsync(bool findRecipes)
+    {
+        var selected = ScanResults
+            .Where(item => item.Selected
+                && !string.IsNullOrWhiteSpace(item.Name)
+                && item.EstimatedQuantity > 0)
+            .Select(item => new DetectedIngredientDto(
+                item.Name.Trim(),
+                item.Category,
+                item.EstimatedQuantity,
+                item.Unit.Trim(),
+                item.SuggestedExpiryDays,
+                item.Confidence))
+            .ToArray();
+        if (selected.Length == 0)
+        {
+            return;
+        }
+
+        var names = selected.Select(item => item.Name).ToArray();
+        await FridgeStore.AddDetectedAsync(selected);
+        Notice = $"{names.Length} ingredient(s) added to your fridge.";
+        await OnIngredientsAdded.InvokeAsync(names);
+        if (findRecipes)
+        {
+            if (OnFindRecipes.HasDelegate)
+            {
+                await OnFindRecipes.InvokeAsync(names);
+            }
+            else
+            {
+                Navigation.NavigateTo("/recipes");
+            }
+        }
+        else
+        {
+            ShowPreview = false;
+        }
+    }
+
+    private void ClosePreview() => ShowPreview = false;
+
+    private sealed class ScannedIngredient(DetectedIngredientDto detected)
+    {
+        public string Name { get; set; } = detected.Name;
+        public string Category { get; set; } = Categories.Contains(detected.Category) ? detected.Category : "Other";
+        public decimal EstimatedQuantity { get; set; } = detected.EstimatedQuantity;
+        public string Unit { get; set; } = detected.Unit;
+        public int SuggestedExpiryDays { get; set; } = Math.Max(0, detected.SuggestedExpiryDays);
+        public double Confidence { get; } = Math.Clamp(detected.Confidence, 0, 1);
+        public bool Selected { get; set; } = true;
+    }
+}

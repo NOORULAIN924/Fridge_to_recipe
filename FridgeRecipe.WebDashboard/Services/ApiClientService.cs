@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FridgeRecipe.Application.DTOs;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
 
 namespace FridgeRecipe.WebDashboard.Services;
@@ -91,6 +92,32 @@ public sealed class ApiClientService(
         }
 
         return await response.Content.ReadFromJsonAsync<IReadOnlyList<RecipeMatchDto>>(
+                   cancellationToken: cancellationToken)
+               ?? [];
+    }
+
+    public async Task<List<DetectedIngredientDto>> ScanFridgeImageAsync(
+        IBrowserFile file,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        using var content = new MultipartFormDataContent();
+        await using var stream = file.OpenReadStream(5 * 1024 * 1024, cancellationToken);
+        using var fileContent = new StreamContent(stream);
+        fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(file.ContentType);
+        content.Add(fileContent, "file", file.Name);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/fridge/scan-image")
+        {
+            Content = content
+        };
+        using var response = await SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await CreateApiExceptionAsync(response);
+        }
+
+        return await response.Content.ReadFromJsonAsync<List<DetectedIngredientDto>>(
                    cancellationToken: cancellationToken)
                ?? [];
     }

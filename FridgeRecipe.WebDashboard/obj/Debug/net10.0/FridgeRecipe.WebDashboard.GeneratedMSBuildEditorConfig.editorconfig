@@ -27,6 +27,10 @@ build_property.EnableCodeStyleSeverity =
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xBcHAucmF6b3I=
 build_metadata.AdditionalFiles.CssScope = 
 
+[E:/FSWD/FridgeRecipe.WebDashboard/Components/FridgePhotoScan.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xGcmlkZ2VQaG90b1NjYW4ucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
 [E:/FSWD/FridgeRecipe.WebDashboard/Components/Layout/MainLayout.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xMYXlvdXRcTWFpbkxheW91dC5yYXpvcg==
 build_metadata.AdditionalFiles.CssScope = 

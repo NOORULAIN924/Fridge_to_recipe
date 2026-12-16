@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject FridgeInventoryService FridgeStore
 @inject DashboardSignalRClient LiveClient
+@inject NavigationManager Navigation
 
 <PageTitle>My fridge · Fridge to Recipe</PageTitle>
 
@@ -11,7 +12,10 @@
         <h1>Know what’s inside.</h1>
         <p>Keep track of what you have, and give it a delicious next step.</p>
     </div>
-    <button class="btn btn-emerald" @onclick="() => ShowAddForm = true"><i class="bi bi-plus-lg me-2"></i>Add ingredient</button>
+    <div class="d-flex flex-wrap gap-2">
+        <FridgePhotoScan OnIngredientsAdded="HandleScanAdded" OnFindRecipes="NavigateToRecipes" />
+        <button class="btn btn-emerald" @onclick="() => ShowAddForm = true"><i class="bi bi-plus-lg me-2"></i>Add ingredient</button>
+    </div>
 </div>
 
 @if (!string.IsNullOrWhiteSpace(Notice))
@@ -134,6 +138,19 @@
         IsError = false;
         await NotifyLiveAsync($"Fridge updated: {item.Name} was added.");
         ResetForm();
+    }
+
+    private Task HandleScanAdded(IReadOnlyList<string> names)
+    {
+        Notice = $"{names.Count} scanned ingredient(s) added to your fridge.";
+        IsError = false;
+        return Task.CompletedTask;
+    }
+
+    private Task NavigateToRecipes(IReadOnlyList<string> _) 
+    {
+        Navigation.NavigateTo("/recipes");
+        return Task.CompletedTask;
     }
 
     private Task ConsumeAsync(FridgeIngredient item) =>

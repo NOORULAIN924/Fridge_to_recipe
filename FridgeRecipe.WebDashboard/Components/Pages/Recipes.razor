@@ -13,6 +13,7 @@
         <h1>Turn today’s odds and ends into dinner.</h1>
         <p>We’ll put the most time-sensitive ingredients first and find a tasty way to use them.</p>
     </div>
+    <FridgePhotoScan OnIngredientsAdded="SelectScannedIngredients" OnFindRecipes="FindRecipesNowAsync" />
 </div>
 
 @if (!string.IsNullOrWhiteSpace(Notice))
@@ -126,6 +127,19 @@ else if (HasGenerated)
             SelectedItems.Remove(id);
         }
     }
+
+    private Task SelectScannedIngredients(IReadOnlyList<string> names)
+    {
+        var scannedNames = names.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in FridgeStore.Ingredients.Where(item => scannedNames.Contains(item.Name)))
+        {
+            SelectedItems.Add(item.Id);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private Task FindRecipesNowAsync(IReadOnlyList<string> _) => GenerateAsync();
 
     private async Task GenerateAsync()
     {

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FridgeRecipe.Domain")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+b6af8951b3eefaf0f14d5a40dc15ed78e863e9b7")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+00da188366b3167fff911f0ef79fa55c3dd34153")]
 [assembly: System.Reflection.AssemblyProductAttribute("FridgeRecipe.Domain")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FridgeRecipe.Domain")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

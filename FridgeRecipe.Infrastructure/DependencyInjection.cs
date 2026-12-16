@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IIngredientRepository, IngredientRepository>();
         services.AddScoped<IActivityRepository, ActivityRepository>();
         services.AddScoped<IRagRecipeService, SemanticKernelRagService>();
+        services.AddHttpClient<IFridgeVisionService, GeminiFridgeVisionService>();
         services.AddSingleton<IngredientNormalizer>();
         services.AddSingleton<RecipeMatcher>();
         services.AddSingleton<NutritionAndCostCalculator>();

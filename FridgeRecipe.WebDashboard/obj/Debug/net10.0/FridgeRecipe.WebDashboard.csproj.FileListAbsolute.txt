@@ -31,7 +31,6 @@ E:\FSWD\FridgeRecipe.WebDashboard\obj\Debug\net10.0\rjimswa.dswa.cache.json
 E:\FSWD\FridgeRecipe.WebDashboard\obj\Debug\net10.0\rjsmrazor.dswa.cache.json
 E:\FSWD\FridgeRecipe.WebDashboard\obj\Debug\net10.0\rjsmcshtml.dswa.cache.json
 E:\FSWD\FridgeRecipe.WebDashboard\obj\Debug\net10.0\scopedcss\bundle\FridgeRecipe.WebDashboard.styles.css
-E:\FSWD\FridgeRecipe.WebDashboard\obj\Debug\net10.0\compressed\eydgxg7le6-{0}-sdy1uocf2b-sdy1uocf2b.gz
 E:\FSWD\FridgeRecipe.WebDashboard\obj\Debug\net10.0\compressed\3ox38fy4f7-{0}-xmryko9e6j-xmryko9e6j.gz
 E:\FSWD\FridgeRecipe.WebDashboard\obj\Debug\net10.0\compressed\7bayberlye-{0}-7d17r9czpp-7d17r9czpp.gz
 E:\FSWD\FridgeRecipe.WebDashboard\obj\Debug\net10.0\staticwebassets.build.json
@@ -45,3 +44,4 @@ E:\FSWD\FridgeRecipe.WebDashboard\obj\Debug\net10.0\refint\FridgeRecipe.WebDashb
 E:\FSWD\FridgeRecipe.WebDashboard\obj\Debug\net10.0\FridgeRecipe.WebDashboard.pdb
 E:\FSWD\FridgeRecipe.WebDashboard\obj\Debug\net10.0\FridgeRecipe.WebDashboard.genruntimeconfig.cache
 E:\FSWD\FridgeRecipe.WebDashboard\obj\Debug\net10.0\ref\FridgeRecipe.WebDashboard.dll
+E:\FSWD\FridgeRecipe.WebDashboard\obj\Debug\net10.0\compressed\eydgxg7le6-{0}-5jtnkrg66r-5jtnkrg66r.gz

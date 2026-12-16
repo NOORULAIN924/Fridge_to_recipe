@@ -1,4 +1,5 @@
 using System.Text.Json;
+using FridgeRecipe.Application.DTOs;
 using FridgeRecipe.SharedUI.Models;
 using Microsoft.JSInterop;
 
@@ -53,6 +54,45 @@ public sealed class FridgeInventoryService(IJSRuntime jsRuntime)
             ingredient.Name,
             ingredient.Quantity,
             ingredient.Unit);
+        await PersistAsync();
+    }
+
+    public async Task AddDetectedAsync(IEnumerable<DetectedIngredientDto> detectedIngredients)
+    {
+        EnsureInitialized();
+        var additions = detectedIngredients
+            .Where(item => !string.IsNullOrWhiteSpace(item.Name) && item.EstimatedQuantity > 0)
+            .Select(item =>
+            {
+                var quantity = item.EstimatedQuantity;
+                var expiryDays = Math.Max(0, item.SuggestedExpiryDays);
+                return new FridgeIngredient(
+                    Guid.NewGuid(),
+                    item.Name.Trim(),
+                    item.Category,
+                    quantity,
+                    item.Unit,
+                    DateTimeOffset.Now.AddDays(expiryDays),
+                    0,
+                    quantity);
+            })
+            .ToArray();
+        if (additions.Length == 0)
+        {
+            return;
+        }
+
+        Ingredients = Ingredients.Concat(additions).ToArray();
+        foreach (var item in additions)
+        {
+            Activities = AddActivity(
+                FridgeActivityKind.Added,
+                $"{item.Name} was added to the fridge from a photo scan.",
+                item.Name,
+                item.Quantity,
+                item.Unit);
+        }
+
         await PersistAsync();
     }
 
